@@ -19,9 +19,11 @@ Banking Graphical~\cite{abdelkarim2024online} & $>12\text{ s}$ & Low (Static gri
 AR Shoulder-Surf.~\cite{duzgun2022shoulder} & 8--15 s & Medium (AR optics) & No & No (AR) \\
 Grid PIN Ch.-Resp.~\cite{binbeshr2025challenge} & 4--7 s & Medium (Public pos.) & No & Yes \\
 Browser Auth Ch.~\cite{gautam2025passwords} & $<3\text{ s}$ & N/A (Browser mod) & Partial & Partial \\
-\textbf{BC-MFA (Ours)} & \textbf{3.3--5.0 s*} & \textbf{High ($d{=}4, L{=}4, k_{\max}$)} & \textbf{Yes (RFC 9449)} & \textbf{Yes} \\
+\textbf{BC-MFA (Ours)} & \textbf{3.3--5.0 s*} & \textbf{High$^\dagger$ ($d{=}4, L{=}4, k_{\max}$)} & \textbf{Yes (RFC 9449)} & \textbf{Yes} \\
 \bottomrule
-\multicolumn{5}{@{}l}{\footnotesize *Analytical literature-derived latency envelope; empirical study in Section~\ref{sec:experimental_design_and_thesis}.}
+\multicolumn{5}{@{}l}{\footnotesize *Analytical literature-derived latency target (vs.\ empirical prior work); see Section~\ref{sec:experimental_design_and_thesis}.}\\
+\multicolumn{5}{@{}l}{\footnotesize $^\dagger$Scale: Low = $k{=}1$ collapse (100\%); Medium = high $k{=}1$ forgery ($\ge 8\%$) / $k{=}2$ collapse;}\\
+\multicolumn{5}{@{}l}{\footnotesize \phantom{$^\dagger$}High = low $k{=}1$ MAP forgery (2.2\%, med.\ 576) + deterministic $k_{\max}{=}1$ rotation.}
 \end{tabular}%
 }
 \end{table}

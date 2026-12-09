@@ -19,9 +19,9 @@ Static Password & No & No & Immune & No (Relayed) & No (Bearer) & Yes \\
 SMS / TOTP (RFC 6238)~\cite{rfc6238totp} & Partial (TTL) & No (Direct view) & Vulnerable (SMS) & No (Relayed) & No (Bearer) & Yes \\
 Mobile Push / Number Match~\cite{jubur2025usability} & Yes (OOB) & No (DOM prompt) & Immune & No (Relayed) & No (Bearer) & Partial (Phone) \\
 FIDO2 / WebAuthn~\cite{angelogianni2024how, w3cwebauthn3} & Yes (PubKey) & Yes (No secret) & Immune & Yes (Origin bound) & Needs DPoP/DBSC & No (Token) \\
-\textbf{BC-MFA (Proposed)} & \textbf{Yes (One-time $R_t$)} & \textbf{Yes (Blind $M_t{+}q_u$)} & \textbf{Immune (No SMS)} & \textbf{High* (Pinning+TTL)} & \textbf{High (RFC 9449)} & \textbf{Yes} \\
+\textbf{BC-MFA (Proposed)} & \textbf{Yes (One-time $R_t$)} & \textbf{Yes (Blind $M_t{+}q_u$)} & \textbf{Immune (No SMS)} & \textbf{Partial* (Enrolled only)} & \textbf{High (RFC 9449)} & \textbf{Yes} \\
 \bottomrule
-\multicolumn{7}{@{}l}{\footnotesize *Mitigates automated relay/solver farms and enrolled-browser proxies via DPoP key pinning; first-contact active reverse proxies remain outside software-only scope (Section~\ref{sec:security_analysis}-D).}
+\multicolumn{7}{@{}l}{\footnotesize *Mitigates automated relay/solver farms and returning enrolled BYOD browsers via persistent IdP-origin key pinning ($k_{\text{IdP}}$); first-contact unpinned kiosks remain outside software-only scope (Section~\ref{sec:security_analysis}-D).}
 \end{tabular}%
 }
 \end{table*}
@@ -49,38 +49,129 @@ A persistent host-level infostealer observing $k$ consecutive logins records pai
 \end{equation}
 For $N = 16, d = L = 4, |R| = 4$, Eq.~(\ref{eq:intersection}) predicts an i.i.d. baseline of $512.9$ candidates at $k = 1$, $3.00$ at $k = 2$, and collapse toward $1.01$ at $k = 3$.
 
-To capture exact finite-grid dependencies under balanced placement without replacement—including intra-quadrant exclusion correlations where offsets inside $q_u$ can never emit $N_{ch}$—we executed a reproducible 500-trial Monte Carlo simulation in Python (fixed PRNG \texttt{seed = 2026}, rational consistent adversary tracking $(q, \text{path})$ over $L \cdot \Omega$, publicly available at \url{https://github.com/casousavng/bc-mfa-oidc}) across $k \in \{1, 2, 3, 4\}$ sessions for three regimes: naive $(d=1, L=1)$, half-balanced $(d=2, L=2)$, and quadrant-balanced BC-MFA $(d=4, L=4)$. Because surviving candidate distributions are strongly right-skewed, Table~\ref{tab:mc_results} reports mean $\pm$ SD alongside the median, 5th percentile ($\text{P}_5$, representing worst-case attacker luck), and exact secret recovery rate $\Pr(|\mathcal{C}_k| = 1)$.
+To capture exact finite-grid dependencies under balanced placement without replacement—including intra-quadrant exclusion correlations where offsets inside $q_u$ can never emit $N_{ch}$—we executed a reproducible 500-trial Monte Carlo simulation in Python (fixed PRNG \texttt{seed = 2026}, rational consistent adversary tracking $(q, \text{path})$ over $L \cdot \Omega$, publicly available at \url{https://github.com/casousavng/bc-mfa-oidc}) across $k \in \{1, 2, 3, 4\}$ sessions for three regimes: naive $(d=1, L=1)$, half-balanced $(d=2, L=2)$, and quadrant-balanced BC-MFA $(d=4, L=4)$.
+
+Crucially, evaluating only exact secret recovery $\Pr(|\mathcal{C}_k| = 1)$ underestimates real attack power: an adversary holding a small surviving candidate set $\mathcal{C}_k$ does not require $|\mathcal{C}_k| = 1$ to forge the \emph{next} session $k+1$. On a fresh matrix $M_{k+1}$, a rational attacker evaluates all $c \in \mathcal{C}_k$ and submits the maximum a posteriori (MAP) plurality-vote response ($\text{Forge}_1$). If rejected, the attacker performs negative-feedback pruning (eliminating every $c \in \mathcal{C}_k$ that predicted the rejected guess) and submits a second MAP guess on the fresh retry matrix $M'_{k+1}$ ($\text{Forge}_2$). Table~\ref{tab:mc_results} reports mean $\pm$ SD, median, 5th percentile ($\text{P}_5$), exact recovery $\Pr(|\mathcal{C}_k| = 1)$, and empirical next-session forgery rates $\text{Forge}_1$ and $\text{Forge}_2$ (simulated with independent \texttt{seed = 2027}).
 
 \begin{table}[!t]
-\caption{500-Trial Rational-Adversary Monte Carlo Intersection Results (\texttt{seed=2026}, $(0,0)$ Excluded)}
+\caption{500-Trial Rational-Adversary Monte Carlo Intersection and MAP Forgery Results (\texttt{seed=2026}, $(0,0)$ Excluded)}
 \label{tab:mc_results}
 \centering
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lcccc@{}}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-\textbf{Regime ($d, L$)} & \textbf{$k$} & \textbf{Mean $\pm$ SD} & \textbf{Med. / $\text{P}_5$} & \textbf{$\Pr(|\mathcal{C}_k|{=}1)$} \\
+\textbf{Regime ($d, L$)} & \textbf{$k$} & \textbf{Mean $\pm$ SD} & \textbf{Med. / $\text{P}_5$} & \textbf{$\Pr(|\mathcal{C}_k|{=}1)$} & \textbf{Forge$_1$} & \textbf{Forge$_2$} \\
 \midrule
-Naive ($1, 1$) & 1 & $1.00 \pm 0.00$ & 1.0 / 1 & 100.0\% \\
+Naive ($1, 1$) & 1 & $1.00 \pm 0.00$ & 1.0 / 1 & 100.0\% & 100.0\% & 100.0\% \\
 \midrule
-Half-Bal. ($2, 2$) & 1 & $22.16 \pm 8.61$ & 16.0 / 8 & 0.0\% \\
-Half-Bal. ($2, 2$) & 2 & $1.51 \pm 0.98$ & 1.0 / 1 & 66.6\% \\
-Half-Bal. ($2, 2$) & 3 & $1.05 \pm 0.25$ & 1.0 / 1 & 95.2\% \\
+Half-Bal. ($2, 2$) & 1 & $22.16 \pm 8.61$ & 16.0 / 8 & 0.0\% & 8.0\% & 17.6\% \\
+Half-Bal. ($2, 2$) & 2 & $1.51 \pm 0.98$ & 1.0 / 1 & 66.6\% & 82.8\% & 96.2\% \\
+Half-Bal. ($2, 2$) & 3 & $1.05 \pm 0.25$ & 1.0 / 1 & 95.2\% & 97.6\% & 99.8\% \\
 \midrule
-\textbf{BC-MFA ($4, 4$)} & \textbf{1} & \textbf{$579.26 \pm 161.97$} & \textbf{576.0 / 288} & \textbf{0.0\%} \\
-\textbf{BC-MFA ($4, 4$)} & \textbf{2} & \textbf{$10.44 \pm 16.31$} & \textbf{6.0 / 2} & \textbf{1.6\%} \\
-BC-MFA ($4, 4$) & 3 & $1.75 \pm 1.49$ & 1.0 / 1 & 56.6\% \\
-BC-MFA ($4, 4$) & 4 & $1.15 \pm 0.38$ & 1.0 / 1 & 86.2\% \\
+\textbf{BC-MFA ($4, 4$)} & \textbf{1} & \textbf{$579.26 \pm 161.97$} & \textbf{576.0 / 288} & \textbf{0.0\%} & \textbf{2.2\%} & \textbf{6.2\%} \\
+\textbf{BC-MFA ($4, 4$)} & \textbf{2} & \textbf{$10.44 \pm 16.31$} & \textbf{6.0 / 2} & \textbf{1.6\%} & \textbf{34.6\%} & \textbf{59.4\%} \\
+BC-MFA ($4, 4$) & 3 & $1.75 \pm 1.49$ & 1.0 / 1 & 56.6\% & 82.6\% & 96.4\% \\
+BC-MFA ($4, 4$) & 4 & $1.15 \pm 0.38$ & 1.0 / 1 & 86.2\% & 95.2\% & 99.8\% \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
-Table~\ref{tab:mc_results} exposes a decisive operational threshold. In the naive baseline, a single capture compromises the secret deterministically ($100\%$). In the intermediate $(2, 2)$ regime, two sessions yield $66.6\%$ exact recovery. In BC-MFA $(4, 4)$, finite-grid quadrant balance sustains higher ambiguity than the i.i.d. approximation ($576$ median and $288$ $\text{P}_5$ at $k = 1$; $6.0$ median and $2$ $\text{P}_5$ at $k = 2$, with only $1.6\%$ exact recovery), but session $k = 3$ causes recovery to jump sharply to $56.6\%$. Therefore, the IdP enforces a strict policy ceiling of $k_{\max} = 2$ untrusted step-up logins (or $k_{\max} = 1$ with $0.0\%$ recovery for maximum-assurance profiles), requiring a trusted-device secret re-enrollment before permitting further untrusted sessions—avoiding fragile mental offset shifts over untrusted channels.
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+    % Legend box cleanly above the plot (generous spacing, zero overlap)
+    \draw[rounded corners=2pt, draw=gray!50, fill=gray!3] (-1.20, 4.35) rectangle (7.05, 5.22);
+    % Row 1 legend
+    \draw[very thick, blue!75!black] (-1.05, 4.96) -- (-0.58, 4.96);
+    \fill[blue!75!black] (-0.815, 4.96) circle (2.0pt);
+    \node[anchor=west, font=\sffamily\scriptsize] at (-0.52, 4.96) {BC-MFA $(4,4)$ MAP Forge$_1$};
+    \draw[very thick, red!75!black] (3.62, 4.96) -- (4.09, 4.96);
+    \fill[red!75!black] (3.855, 4.96) ++(0,2.2pt) -- ++(-2.0pt,-3.6pt) -- ++(4.0pt,0) -- cycle;
+    \node[anchor=west, font=\sffamily\scriptsize] at (4.15, 4.96) {BC-MFA $(4,4)$ MAP Forge$_2$};
+    % Row 2 legend
+    \draw[very thick, teal!75!black, dashed] (-1.05, 4.58) -- (-0.58, 4.58);
+    \fill[teal!75!black] (-0.895, 4.50) rectangle (-0.735, 4.66);
+    \node[anchor=west, font=\sffamily\scriptsize] at (-0.52, 4.58) {BC-MFA $(4,4)$ Exact $\Pr(|\mathcal{C}_k|{=}1)$};
+    \draw[very thick, orange!80!black, densely dotted] (3.62, 4.58) -- (4.09, 4.58);
+    \fill[orange!80!black] (3.855, 4.58) ++(0,2.2pt) -- ++(2.0pt,-2.2pt) -- ++(-2.0pt,-2.2pt) -- ++(-2.0pt,2.2pt) -- cycle;
+    \node[anchor=west, font=\sffamily\scriptsize] at (4.15, 4.58) {Half-Bal.\ $(2,2)$ MAP Forge$_1$};
+
+    % Safe zone band at k=1 (k_max=1 default)
+    \fill[green!12] (-0.28, 0.0) rectangle (0.34, 4.05);
+    \node[font=\sffamily\tiny\bfseries, color=green!45!black, align=center] at (0.04, 2.85) {$k_{\max}{=}1$\\Default};
+
+    % Subtle vertical marker at k=2 (upper convenience ceiling)
+    \draw[dashed, gray!70, thin] (2.0, 0.0) -- (2.0, 4.05);
+
+    % Horizontal gridlines (0% to 100%)
+    \foreach \pct/\y in {0/0.0, 20/0.8, 40/1.6, 60/2.4, 80/3.2, 100/4.0} {
+        \draw[gray!22, thin] (-0.35, \y) -- (6.30, \y);
+        \node[anchor=east, font=\sffamily\scriptsize] at (-0.44, \y) {\pct\%};
+    }
+
+    % Axes
+    \draw[thick, black!85] (-0.35, 0.0) -- (6.35, 0.0);
+    \draw[thick, black!85] (-0.35, 0.0) -- (-0.35, 4.10);
+
+    % X-axis ticks and labels
+    \foreach \k/\x in {1/0.0, 2/2.0, 3/4.0, 4/6.0} {
+        \draw[thick, black!85] (\x, 0.0) -- (\x, -0.09);
+        \node[anchor=north, font=\sffamily\scriptsize] at (\x, -0.14) {$k = \k$};
+    }
+    \node[font=\sffamily\scriptsize\bfseries] at (3.0, -0.72) {Compromised Untrusted Sessions ($k$)};
+    \node[rotate=90, font=\sffamily\scriptsize\bfseries] at (-1.38, 2.05) {Adversary Success Probability (\%)};
+
+    % Naive (1,1) reference point at k=1, 100%
+    \node[circle, draw=black!80, fill=black!75, inner sep=1.6pt] (naive1) at (0.0, 4.000) {};
+    \node[anchor=west, font=\sffamily\tiny\bfseries, color=black!85, fill=white, fill opacity=0.85, text opacity=1, inner sep=1pt] at (0.20, 3.86) {Naive $(1,1)$: 100\%};
+
+    % Half-Balanced (2,2) MAP Forge_1: (1, 8.0%), (2, 82.8%), (3, 97.6%)
+    \draw[very thick, orange!80!black, densely dotted] (0.0, 0.320) -- (2.0, 3.312) -- (4.0, 3.904);
+    \foreach \x/\y in {0.0/0.320, 2.0/3.312, 4.0/3.904} {
+        \fill[orange!80!black] (\x, \y) ++(0,2.4pt) -- ++(2.2pt,-2.4pt) -- ++(-2.2pt,-2.4pt) -- ++(-2.2pt,2.4pt) -- cycle;
+    }
+
+    % BC-MFA (4,4) Exact Recovery: (1, 0.0%), (2, 1.6%), (3, 56.6%), (4, 86.2%)
+    \draw[very thick, teal!75!black, dashed] (0.0, 0.000) -- (2.0, 0.064) -- (4.0, 2.264) -- (6.0, 3.448);
+    \foreach \x/\y in {0.0/0.000, 2.0/0.064, 4.0/2.264, 6.0/3.448} {
+        \fill[teal!75!black] (\x-0.075, \y-0.075) rectangle (\x+0.075, \y+0.075);
+    }
+
+    % BC-MFA (4,4) MAP Forge_1: (1, 2.2%), (2, 34.6%), (3, 82.6%), (4, 95.2%)
+    \draw[very thick, blue!75!black] (0.0, 0.088) -- (2.0, 1.384) -- (4.0, 3.304) -- (6.0, 3.808);
+    \foreach \x/\y in {0.0/0.088, 2.0/1.384, 4.0/3.304, 6.0/3.808} {
+        \fill[blue!75!black] (\x, \y) circle (2.2pt);
+    }
+
+    % BC-MFA (4,4) MAP Forge_2: (1, 6.2%), (2, 59.4%), (3, 96.4%), (4, 99.8%)
+    \draw[very thick, red!75!black] (0.0, 0.248) -- (2.0, 2.376) -- (4.0, 3.856) -- (6.0, 3.992);
+    \foreach \x/\y in {0.0/0.248, 2.0/2.376, 4.0/3.856, 6.0/3.992} {
+        \fill[red!75!black] (\x, \y) ++(0,2.5pt) -- ++(-2.3pt,-4.0pt) -- ++(4.6pt,0) -- cycle;
+    }
+
+    % Callout for the critical k=2 MAP forgery gap (1.6% exact vs 34.6%/59.4% MAP)
+    \draw[<->, thick, purple!85!black] (2.18, 0.12) -- (2.18, 1.32);
+    \node[anchor=west, font=\sffamily\tiny\bfseries, color=purple!85!black, align=left, fill=white, fill opacity=0.92, text opacity=1, inner sep=1.2pt] at (2.28, 0.72) {Exact vs.\ MAP gap\\1.6\% $\rightarrow$ 34.6\% / 59.4\%};
+
+    % Point labels for k=1 and k=2 BC-MFA
+    \node[anchor=west, font=\sffamily\tiny, color=blue!75!black, fill=white, fill opacity=0.88, text opacity=1, inner sep=0.8pt] at (0.36, 0.16) {2.2\% (Forge$_1$)};
+    \node[anchor=east, font=\sffamily\tiny, color=red!75!black, fill=white, fill opacity=0.88, text opacity=1, inner sep=0.8pt] at (1.84, 2.48) {59.4\%};
+\end{tikzpicture}%
+}
+\caption{Rational-adversary exact secret recovery vs.\ next-session MAP forgery probabilities across $k \in \{1,\dots,4\}$ compromised sessions (500 Monte Carlo trials, \texttt{seed=2026}/\texttt{2027}).}
+\label{fig:mc_curves}
+\end{figure}
+
+Table~\ref{tab:mc_results} and Fig.~\ref{fig:mc_curves} expose a critical distinction overlooked by exact-recovery-only analyses. In the naive baseline, a single capture compromises the secret deterministically ($100\%$). In half-balanced $(2, 2)$, even $k = 1$ allows $8.0\%$ ($17.6\%$ 2-attempt) MAP forgery and $k = 2$ collapses ($82.8\%$ / $96.2\%$). In BC-MFA $(4, 4)$, a single compromised session ($k = 1$) retains high ambiguity ($576$ median, $288$ $\text{P}_5$, $0.0\%$ exact recovery) and restricts next-session MAP forgery to $2.2\%$ (1-attempt) and $6.2\%$ (2-attempt)—a $3.6\times$ reduction over $(2, 2)$ and $45\times$ over naive. However, although $k = 2$ yields only $1.6\%$ exact recovery, its small surviving set ($6.0$ median, $2$ $\text{P}_5$) elevates rational MAP forgery sharply to $34.6\%$ on attempt 1 and $59.4\%$ across 2 attempts, before collapsing at $k = 3$ ($82.6\%$ / $96.4\%$).
+
+Consequently, BC-MFA enforces a tiered re-enrollment ceiling rather than relying on exact recovery alone: (1) \textbf{high-assurance default ($k_{\max} = 1$)}, mandating trusted-device secret rotation after a single untrusted step-up login so persistent infostealers never obtain a second pair to intersect (leaving at most $2.2\%$ single-attempt forgery if raced before rotation); and (2) \textbf{strict convenience upper bound ($k_{\max} = 2$)}, permissible solely for lower-risk profiles when paired with behavioral anomaly screening and \emph{zero algebraic retry} on session $k = 2$. Every verified $(M_t, R_t)$ pair—including behavioral confirmatory challenges (Section~\ref{sec:usability_and_overhead}-B)—must increment this counter.
 
 \subsection{Mitigation and Boundaries Against AitM Reverse Proxies}
 We analyze three distinct AitM reverse-proxy scenarios (e.g., Evilginx~\cite{kondracki2021catching, lim2025phishers}):
 \begin{enumerate}
     \item \textit{Automated Relay or Remote Solver Farm:} Intercepting $M_t$ and forwarding it to an automated optical bot or remote human solver induces sharp timing and kinematic anomalies—either near-zero hesitation ($\tau_{cog} \approx 0$) with uniform synthetic cadence or network-plus-comprehension latency exceeding the 15-second TTL—triggering rejection ($\text{Score}(\mathcal{B}) < \theta_{bio}$)~\cite{khan2024mouse}.
-    \item \textit{Active Proxy on a Previously Enrolled Browser:} When the browser already holds a non-exportable WebCrypto DPoP keypair (\texttt{extractable: false}) stored in \texttt{IndexedDB} under the legitimate IdP origin, Same-Origin Policy prevents a spoofed domain (\texttt{login.evil-proxy.example}) from accessing the pinned key, causing the IdP to reject the mismatched \texttt{dpop\_jkt} and \texttt{htu} (HTTP URI) signature~\cite{rfc9449dpop}.
-    \item \textit{Active Proxy on a First-Contact Public Kiosk (Explicit Boundary):} When a user visits a spoofed phishing domain from an unpinned kiosk with no prior DPoP key, an active reverse proxy capable of rewriting client-side JavaScript in transit can generate its own server-side DPoP keypair toward the IdP, terminating sender constraint on the proxy. We state this limitation candidly: deterministic first-contact phishing resistance without prior origin pinning requires browser-enforced, hardware-backed origin binding (WebAuthn). Even on unpinned kiosks, however, once the user connects to the authentic IdP origin, RFC 9449 DPoP binding and RFC 7636 PKCE block passive infostealers from replaying exfiltrated authorization codes or access tokens from external attacker hosts~\cite{rfc7636pkce, rfc9449dpop, rfc9700bcp}.
+    \item \textit{Active Proxy on a Returning Enrolled BYOD Browser:} When a previously enrolled unmanaged BYOD browser holds a persistent non-exportable IdP-origin WebCrypto keypair ($k_{\text{IdP}}$, \texttt{extractable: false}) stored in \texttt{IndexedDB} under the legitimate IdP origin, Same-Origin Policy prevents a spoofed domain (\texttt{login.evil-proxy.example}) from accessing the pinned key, causing the IdP to reject the mismatched key thumbprint and origin-bound proof (and similarly preventing cross-origin access to the RP's persistent $k_{\text{DPoP}}$ key)~\cite{rfc9449dpop}.
+    \item \textit{Active Proxy on an Ephemeral First-Contact Public Kiosk (Explicit Boundary):} When a user visits a spoofed phishing domain from an unpinned ephemeral kiosk with no prior persistent $k_{\text{IdP}}$ or $k_{\text{DPoP}}$ keys, an active reverse proxy capable of rewriting client-side JavaScript in transit can generate its own server-side keypairs toward the IdP, terminating sender constraint on the proxy. We state this limitation candidly: deterministic first-contact phishing resistance without prior origin pinning requires browser-enforced, hardware-backed origin binding (WebAuthn). Even on unpinned kiosks, however, once the user connects to the authentic IdP origin, RFC 9449 DPoP binding ($k_{\text{DPoP}}$) and RFC 7636 PKCE block passive infostealers from replaying exfiltrated authorization codes or access tokens from external attacker hosts~\cite{rfc7636pkce, rfc9449dpop, rfc9700bcp}.
 \end{enumerate}

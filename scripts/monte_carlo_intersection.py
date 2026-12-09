@@ -14,6 +14,7 @@ Requires only the Python 3 standard library.
 Fixed PRNG seed: 2026
 """
 
+import collections
 import itertools
 import math
 import random
@@ -75,12 +76,12 @@ def verify_worked_example() -> None:
     print(f"Anchor K in Q2 -> (0,3); offsets {offsets} -> R_t = '{response}' [VERIFIED]\n")
 
 
-def gen_grid_quad(syms):
+def gen_grid_quad(syms, rng=random):
     grid = [[0] * 4 for _ in range(4)]
     anchors = []
     for q in QUADS:
         s = list(syms)
-        random.shuffle(s)
+        rng.shuffle(s)
         for (r, c), ch in zip(q, s):
             grid[r][c] = ch
             if ch == syms[0]:
@@ -88,12 +89,12 @@ def gen_grid_quad(syms):
     return grid, anchors
 
 
-def gen_grid_half(syms):
+def gen_grid_half(syms, rng=random):
     grid = [[0] * 4 for _ in range(4)]
     anchors = []
     for h in HALVES:
         s = list(syms)
-        random.shuffle(s)
+        rng.shuffle(s)
         for (r, c), ch in zip(h, s):
             grid[r][c] = ch
             if ch == syms[0]:
@@ -101,10 +102,10 @@ def gen_grid_half(syms):
     return grid, anchors
 
 
-def gen_grid_d1(syms):
+def gen_grid_d1(syms, rng=random):
     grid = [[0] * 4 for _ in range(4)]
     s = list(syms)
-    random.shuffle(s)
+    rng.shuffle(s)
     anchor = None
     for idx, ch in enumerate(s):
         r, c = divmod(idx, 4)
@@ -118,11 +119,47 @@ def eval_path(grid, r0, c0, path):
     return tuple(grid[(r0 + dr) % 4][(c0 + dc) % 4] for dr, dc in path)
 
 
+def map_guess(surviving, grid, anchors, rng):
+    """Select maximum a posteriori (plurality-vote) response across surviving C_k."""
+    counts = collections.Counter()
+    for q, p in surviving:
+        ar, ac = anchors[q]
+        counts[eval_path(grid, ar, ac, p)] += 1
+    max_v = max(counts.values())
+    best = [resp for resp, v in counts.items() if v == max_v]
+    return rng.choice(best)
+
+
+def simulate_next_session_forgery(surviving, true_q, true_p, gen_fn, syms, rng):
+    """Evaluate 1-attempt and 2-attempt MAP forgery with negative-feedback pruning."""
+    # Attempt 1 on fresh challenge matrix M_{k+1}
+    g1, a1 = gen_fn(syms, rng)
+    true_r1 = eval_path(g1, a1[true_q][0], a1[true_q][1], true_p)
+    guess1 = map_guess(surviving, g1, a1, rng)
+    if guess1 == true_r1:
+        return True, True
+
+    # Negative-feedback pruning: eliminate candidates that predicted rejected guess1
+    pruned = [
+        (q, p)
+        for (q, p) in surviving
+        if eval_path(g1, a1[q][0], a1[q][1], p) != guess1
+    ]
+    # Attempt 2 on fresh retry matrix M'_{k+1}
+    g2, a2 = gen_fn(syms, rng)
+    true_r2 = eval_path(g2, a2[true_q][0], a2[true_q][1], true_p)
+    guess2 = map_guess(pruned, g2, a2, rng)
+    return False, (guess2 == true_r2)
+
+
 def run_mc_regime(label, gen_fn, L, n_syms):
     """Simulate a rational consistent adversary tracking (q, path) across k=1..4."""
     random.seed(SEED)
+    forge_rng = random.Random(SEED + 1)
     syms = list(range(n_syms))
     results = {k: [] for k in range(1, 5)}
+    forge1 = {k: 0 for k in range(1, 5)}
+    forge2 = {k: 0 for k in range(1, 5)}
 
     for _ in range(TRIALS):
         true_q = random.randrange(L)
@@ -158,6 +195,13 @@ def run_mc_regime(label, gen_fn, L, n_syms):
                     if eval_path(grid, anchors[q][0], anchors[q][1], p) == resp
                 ]
             results[k].append(len(surviving))
+            f1, f2 = simulate_next_session_forgery(
+                surviving, true_q, true_p, gen_fn, syms, forge_rng
+            )
+            if f1:
+                forge1[k] += 1
+            if f2:
+                forge2[k] += 1
 
     print(f"Regime: {label} (trials={TRIALS}, seed={SEED})")
     for k in range(1, 5):
@@ -168,9 +212,12 @@ def run_mc_regime(label, gen_fn, L, n_syms):
         p05 = vals[int(0.05 * len(vals))]
         p95 = vals[int(0.95 * len(vals))]
         exact = sum(1 for v in vals if v == 1) / len(vals) * 100.0
+        pr_f1 = forge1[k] / len(vals) * 100.0
+        pr_f2 = forge2[k] / len(vals) * 100.0
         print(
             f"  k={k}: mean={mean:6.2f} +/- {sd:6.2f} | median={med:5.1f} | "
-            f"P5={p05:3d} | P95={p95:3d} | Pr(|C_k|=1)={exact:5.1f}%"
+            f"P5={p05:3d} | P95={p95:3d} | Pr(|C_k|=1)={exact:5.1f}% | "
+            f"Forge1={pr_f1:5.1f}% | Forge2={pr_f2:5.1f}%"
         )
     print()
 
