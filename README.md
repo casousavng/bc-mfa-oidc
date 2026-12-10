@@ -6,24 +6,24 @@ Research paper, LaTeX source, and reproducibility artifact developed for the cou
 
 ## Overview
 
-BC-MFA is a hardware-free step-up authentication architecture designed for untrusted web and mobile public clients exposed to unprivileged user-space infostealers, screen scrapers, keyloggers, and carrier-level SIM swapping. It combines:
+BC-MFA is a hardware-free, exception-based step-up authentication architecture designed for untrusted web and mobile public clients in strict **zero-secondary-device** settings (where neither hardware tokens nor personal smartphones/QR passkeys are available) exposed to unprivileged user-space infostealers, screen scrapers, keyloggers, and carrier-level SIM swapping. It combines:
 
-- **$4 \times 4$ quadrant-balanced toroidal permutation matrices** ($d = L = 4$, $H_{\text{bal}} = 34.19\text{ bits}$) with private quadrant anchoring and non-zero offsets in $\mathbb{Z}_4 \times \mathbb{Z}_4 \setminus \{(0,0)\}$ ($\Omega = 32{,}760$; $|\mathcal{C}_0| = 131{,}040$).
-- **Passive behavioral anomaly telemetry** (cognitive hesitation, pointer/touch kinematics, short-input cadence) bound to the active challenge identifier (`cid`).
-- **Standards-compliant OpenID Connect Core 1.0 public-client profile** integrating RFC 7636 PKCE, registered RFC 8176 `amr` claims (`mfa`, `kba`, `rba`, `swk`), and RFC 9449 DPoP access token binding.
+- **$4 \times 4$ quadrant-balanced toroidal permutation matrices** ($d = L = 4$, $H_{\text{bal}} = 34.19\text{ bits}$ display entropy) with private quadrant anchoring and distinct non-zero offsets in $\mathbb{Z}_4 \times \mathbb{Z}_4 \setminus \{(0,0)\}$ ($\Omega = 32{,}760$; $17.0\text{-bit}$ secret space $|\mathcal{C}_0| = 131{,}040$; $7.41\text{-bit}$ single-round / $14.83\text{-bit}$ two-round exact online guessing min-entropy over the $256$-string response space).
+- **Passive behavioral anomaly telemetry** (cognitive hesitation, pointer/touch kinematics, short-input cadence) bound to the active challenge identifier (`cid`) via IdP-origin key $k_{\text{IdP}}$.
+- **Standards-compliant OpenID Connect Core 1.0 public-client profile** integrating RFC 7636 PKCE, registered RFC 8176 `amr` claims (`mfa`, `kba`, `rba`, `swk`—separating Step-Up MFA from standalone 1FA kiosks under NIST SP 800-63B-4), and RFC 9449 DPoP access token binding ($k_{\text{DPoP}}$).
 
 ## Repository Structure
 
 ```text
 .
 ├── main.tex                              # IEEEtran master LaTeX source
-├── main.pdf                              # Compiled camera-ready PDF (11 pages)
-├── references.bib                        # 40 authoritative peer-reviewed & normative citations
+├── main.pdf                              # Compiled camera-ready PDF (13 pages)
+├── references.bib                        # 43 verified citations (30 PRISMA + 10 standards + 2 classics + PRISMA)
 ├── IEEEtran.cls                          # IEEE conference class
 ├── Proposta_TP2_Artigo_Cientifico_SSWM.md# Initial research paper proposal
 ├── sections/                             # Modular LaTeX sections (Abstract to Conclusion)
 └── scripts/
-    └── monte_carlo_intersection.py       # Reproducible Python 3 verification script (seed=2026)
+    └── monte_carlo_intersection.py       # Reproducible Python 3 verification script (seed=2026/2027)
 ```
 
 ## Reproducing All Mathematical & Simulation Results
@@ -34,11 +34,12 @@ No third-party dependencies are required (Python 3 standard library only):
 python3 scripts/monte_carlo_intersection.py
 ```
 
-This deterministically reproduces (`seed = 2026`):
-- **Eq. (1):** Challenge matrix Shannon entropies ($34.19\text{ bits}$ quadrant-balanced, $55.45\text{ bits}$ half-balanced, $41.76\text{ bits}$ unconstrained multiset, $82.72\text{ bits}$ i.i.d.).
+This deterministically reproduces (`seed = 2026` intersection / `seed = 2027` MAP forgery):
+- **Eq. (1) & Exact Combinatorics:** Challenge matrix display entropies ($34.19\text{ bits}$ quadrant-balanced, $55.45\text{ bits}$ half-balanced, $41.76\text{ bits}$ unconstrained multiset, $82.72\text{ bits}$ i.i.d.), $17.00\text{-bit}$ secret space ($|\mathcal{C}_0| = 131{,}040$), exact blind online min-entropy ($7.41\text{ bits}$, $192/32{,}760 = 0.59\%$; two-round $14.83\text{ bits}$), and exact closed-form $\mathbb{E}[|\mathcal{C}_1|] = 585.49$ ($\text{SD} = 165.39$).
 - **Fig. 3:** Worked toroidal matrix evaluation (`R_t = "M37K"`).
-- **Table III:** 500-trial rational-adversary Monte Carlo intersection metrics (mean $\pm$ SD, median, $\text{P}_5$, $\text{P}_{95}$, and exact secret recovery rate $\Pr(|\mathcal{C}_k|=1)$).
-- **Eq. (3):** Consecutive response divergence ($99.46\%$ fixed $\Sigma_{sub}$, $99.999\%$ resampled $\Sigma_{sub}$).
+- **Table III & Fig. 4:** 5,000-trial rational-adversary Monte Carlo intersection and next-session MAP forgery metrics (`Forge_1`, `Forge_2` with negative-feedback pruning) and exact 95% Wilson score confidence intervals.
+- **Eq. (3):** Consecutive response divergence across $200{,}000$ pairs ($99.46\%$ fixed $\Sigma_{sub}$, $99.999\%$ resampled $\Sigma_{sub}$).
+- **Section VI-C Microbenchmark:** Pure-Python $O(N)$ matrix synthesis and toroidal evaluation latency across $100{,}000$ ceremonies ($\approx 5.7\;\mu\text{s}$ per ceremony).
 
 ## Building the Paper
 

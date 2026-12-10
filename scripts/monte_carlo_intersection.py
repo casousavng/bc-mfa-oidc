@@ -12,7 +12,7 @@ Wilson confidence intervals (Table III) for:
   Carlos André Sousa, ISPGAYA (2026/2027)
 
 Requires only the Python 3 standard library.
-Fixed PRNG seed: 2026
+Fixed PRNG seeds: 2026 (intersection) / 2027 (MAP forgery)
 """
 
 import collections
@@ -66,7 +66,28 @@ def verify_entropies() -> None:
     print(f"Unconstrained multiset (d=4):     {h_d4_unconstrained:.2f} bits")
     print(f"Unconstrained i.i.d. (36^16):     {h_full:.2f} bits")
     print(f"Valid non-zero paths Omega:       {len(ALL_PATHS):,} (15!/11!)")
-    print(f"Full secret space L*Omega (L=4):  {4 * len(ALL_PATHS):,} ({math.log2(4 * len(ALL_PATHS)):.2f} bits)\n")
+    print(f"Full secret space L*Omega (L=4):  {4 * len(ALL_PATHS):,} ({math.log2(4 * len(ALL_PATHS)):.2f} bits)")
+
+    # Exact response distribution over {3 x N_ch, 4 x s1, 4 x s2, 4 x s3} (distinct non-zero cells)
+    resp_counts = {}
+    for r in itertools.product(range(4), repeat=4):
+        rem = [3, 4, 4, 4]
+        w = 1
+        for s in r:
+            w *= rem[s]
+            rem[s] -= 1
+        resp_counts[r] = w
+    total = sum(resp_counts.values())
+    max_w = max(resp_counts.values())
+    p_max = max_w / total
+    h_min = -math.log2(p_max)
+    h_shannon = -sum((w / total) * math.log2(w / total) for w in resp_counts.values() if w > 0)
+    p2_max = 1.0 - (1.0 - p_max) ** 2
+    exact_e_c1 = sum((w / total) * (4 * w) for w in resp_counts.values())
+    exact_sd_c1 = math.sqrt(sum((w / total) * ((4 * w - exact_e_c1) ** 2) for w in resp_counts.values()))
+    print(f"Blind online guessing (k=0):      max {max_w}/{total} = {p_max*100:.2f}% (1/{1/p_max:.1f}), "
+          f"H_inf={h_min:.2f} bits, H={h_shannon:.2f} bits, 2-attempt={p2_max*100:.2f}% (2-round H_inf={2*h_min:.2f} bits)")
+    print(f"Exact closed-form k=1 (4,4):      E[|C_1|]={exact_e_c1:.2f}, SD={exact_sd_c1:.2f}\n")
 
 
 def verify_worked_example() -> None:
