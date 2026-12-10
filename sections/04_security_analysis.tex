@@ -1,4 +1,4 @@
-\section{Security and Threat Analysis}
+\section{Security Analysis and Simulation Results}
 \label{sec:security_analysis}
 
 \subsection{Threat Model and Adversary Capabilities}
@@ -57,7 +57,32 @@ Evaluating only exact secret recovery $\Pr(|\mathcal{C}_k| = 1)$ underestimates 
 \hat{R}^{(1)} = \arg\max_{r \in \Sigma_{sub}^{|R|}} \big|\{c \in \mathcal{C}_k : f_{\text{cog}}(c, M_{k+1}, N_{ch}) = r\}\big|
 \label{eq:map}
 \end{equation}
-breaking ties uniformly at random ($\text{Forge}_1$). If $\hat{R}^{(1)}$ is rejected, the attacker applies negative-feedback pruning, $\mathcal{C}'_k = \{c \in \mathcal{C}_k : f_{\text{cog}}(c, M_{k+1}, N_{ch}) \ne \hat{R}^{(1)}\}$, and submits a second plurality-vote guess $\hat{R}^{(2)}$ on the fresh retry matrix $M'_{k+1}$ ($\text{Forge}_2$). Table~\ref{tab:mc_results} reports mean $\pm$ SD, median, 5th percentile ($\text{P}_5$), exact recovery $\Pr(|\mathcal{C}_k| = 1)$, and empirical next-session forgery rates $\text{Forge}_1$ and $\text{Forge}_2$ with exact $95\%$ Wilson confidence intervals.
+breaking ties uniformly at random ($\text{Forge}_1$). If $\hat{R}^{(1)}$ is rejected, the attacker applies negative-feedback pruning, $\mathcal{C}'_k = \{c \in \mathcal{C}_k : f_{\text{cog}}(c, M_{k+1}, N_{ch}) \ne \hat{R}^{(1)}\}$, and submits a second plurality-vote guess $\hat{R}^{(2)}$ on the fresh retry matrix $M'_{k+1}$ ($\text{Forge}_2$). Fig.~\ref{fig:map_algo} summarizes the complete adversary routine executed per trial in our verification script. Table~\ref{tab:mc_results} reports mean $\pm$ SD, median, 5th percentile ($\text{P}_5$), exact recovery $\Pr(|\mathcal{C}_k| = 1)$, and empirical next-session forgery rates $\text{Forge}_1$ and $\text{Forge}_2$ with exact $95\%$ Wilson confidence intervals.
+
+\begin{figure}[!t]
+\centering
+\scriptsize
+\begin{tabular}{@{}p{0.97\columnwidth}@{}}
+\toprule
+\textbf{Algorithm 1:} Rational Consistent MAP Adversary (1- \& 2-Attempt Forgery) \\
+\midrule
+\textbf{Input:} Observed pairs $\{(M_t, R_t, N_{ch,t})\}_{t=1}^k$; fresh challenges $M_{k+1}, M'_{k+1}$ \\
+\textbf{Output:} Candidate set $\mathcal{C}_k$; forgery indicators $(\text{Forge}_1, \text{Forge}_2)$ \\
+\addlinespace[2pt]
+1:\ \ $\mathcal{C}_0 \leftarrow \{1,\dots,L\} \times \text{Perm}_4(\mathbb{Z}_4^2 \setminus \{(0,0)\})$ \hfill \textit{// $|\mathcal{C}_0| = 131{,}040$ for $(4,4)$} \\
+2:\ \ \textbf{for} $t = 1$ \textbf{to} $k$ \textbf{do} \hfill \textit{// Exact multi-session intersection} \\
+3:\ \ \quad $\mathcal{C}_t \leftarrow \{c \in \mathcal{C}_{t-1} : f_{\text{cog}}(c, M_t, N_{ch,t}) = R_t\}$ \\
+4:\ \ \textbf{end for} \\
+5:\ \ $\hat{R}^{(1)} \leftarrow \arg\max_r |\{c \in \mathcal{C}_k : f_{\text{cog}}(c, M_{k+1}, N_{ch}) = r\}|$ \hfill \textit{// Eq.~(\ref{eq:map})} \\
+6:\ \ \textbf{if} $\hat{R}^{(1)} = R_{k+1}^{\text{true}}$ \textbf{then return} $(\mathcal{C}_k, \text{True}, \text{True})$ \\
+7:\ \ $\mathcal{C}'_k \leftarrow \{c \in \mathcal{C}_k : f_{\text{cog}}(c, M_{k+1}, N_{ch}) \ne \hat{R}^{(1)}\}$ \hfill \textit{// Negative-feedback pruning} \\
+8:\ \ $\hat{R}^{(2)} \leftarrow \arg\max_r |\{c \in \mathcal{C}'_k : f_{\text{cog}}(c, M'_{k+1}, N_{ch}') = r\}|$ \\
+9:\ \ \textbf{return} $(\mathcal{C}_k, \text{False}, \hat{R}^{(2)} = R_{k+1}^{\prime\text{true}})$ \\
+\bottomrule
+\end{tabular}
+\caption{Pseudocode of the rational consistent MAP adversary and negative-feedback pruning routine implemented in \texttt{monte\_carlo\_intersection.py}.}
+\label{fig:map_algo}
+\end{figure}
 
 \begin{table}[!t]
 \caption{5,000-Trial Rational-Adversary Monte Carlo Intersection and MAP Forgery Results (\texttt{seed=2026/2027}, 95\% Wilson CIs)}

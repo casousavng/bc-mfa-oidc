@@ -17,7 +17,7 @@ BC-MFA is a hardware-free, exception-based step-up authentication architecture d
 ```text
 .
 ├── main.tex                              # IEEEtran master LaTeX source
-├── main.pdf                              # Compiled camera-ready PDF (13 pages)
+├── main.pdf                              # Compiled camera-ready PDF (14 pages)
 ├── references.bib                        # 43 verified citations (30 PRISMA + 10 standards + 2 classics + PRISMA)
 ├── IEEEtran.cls                          # IEEE conference class
 ├── Proposta_TP2_Artigo_Cientifico_SSWM.md# Initial research paper proposal
@@ -37,9 +37,9 @@ python3 scripts/monte_carlo_intersection.py
 This deterministically reproduces (`seed = 2026` intersection / `seed = 2027` MAP forgery):
 - **Eq. (1) & Exact Combinatorics:** Challenge matrix display entropies ($34.19\text{ bits}$ quadrant-balanced, $55.45\text{ bits}$ half-balanced, $41.76\text{ bits}$ unconstrained multiset, $82.72\text{ bits}$ i.i.d.), $17.00\text{-bit}$ secret space ($|\mathcal{C}_0| = 131{,}040$), exact blind online min-entropy ($7.41\text{ bits}$, $192/32{,}760 = 0.59\%$; two-round $14.83\text{ bits}$), and exact closed-form $\mathbb{E}[|\mathcal{C}_1|] = 585.49$ ($\text{SD} = 165.39$).
 - **Fig. 3:** Worked toroidal matrix evaluation (`R_t = "M37K"`).
-- **Table III & Fig. 4:** 5,000-trial rational-adversary Monte Carlo intersection and next-session MAP forgery metrics (`Forge_1`, `Forge_2` with negative-feedback pruning) and exact 95% Wilson score confidence intervals.
+- **Table III, Fig. 4 & Fig. 5:** 5,000-trial rational-adversary Monte Carlo intersection and next-session MAP forgery metrics (`Forge_1`, `Forge_2` with negative-feedback pruning, Algorithm 1) and exact 95% Wilson score confidence intervals.
 - **Eq. (3):** Consecutive response divergence across $200{,}000$ pairs ($99.46\%$ fixed $\Sigma_{sub}$, $99.999\%$ resampled $\Sigma_{sub}$).
-- **Section VI-C Microbenchmark:** Pure-Python $O(N)$ matrix synthesis and toroidal evaluation latency across $100{,}000$ ceremonies ($\approx 5.7\;\mu\text{s}$ per ceremony).
+- **Section VI-C Microbenchmark:** Pure-Python $O(N)$ matrix synthesis and toroidal evaluation latency across $100{,}000$ ceremonies ($\approx 5.7\;\mu\text{s}$ per ceremony, single-threaded on Python 3.15.2 / Apple M1 `arm64` / macOS).
 
 ## Building the Paper
 
