@@ -2,7 +2,7 @@
 \label{sec:related_work}
 
 \subsection{Cognitive Authentication and Shoulder-Surfing Defenses}
-Authentication schemes designed to resist visual eavesdropping and screen recording traditionally rely on graphical passcodes, randomized grid matrices, or cognitive challenge-response transformations~\cite{abdelkarim2024online, binbeshr2025challenge, duzgun2022shoulder}. While early graphical protocols reduce exposure to physical observers, their deployment in production web environments has encountered persistent barriers. Entry completion times in multi-round graphical schemes frequently exceed fifteen seconds, memorability degrades over inactive intervals, and repeated ceremonies remain vulnerable to multi-session recording intersection attacks when challenge entropy or symbol multiplicity is low~\cite{duzgun2022shoulder, binbeshr2025challenge}.
+The theoretical tension between human computational capacity and resistance to repeated passive recording was established by foundational human-identification protocols: Hopper and Blum~\cite{hopper2001secure} demonstrated that human-executable challenge-response protocols achieving passive-observation security require either substantial secret state or numerous interactive rounds, while Roth et al.~\cite{roth2004pin} introduced cognitive PIN-entry transformations resistant to direct visual eavesdropping at the cost of multi-round latency. Modern authentication schemes extending this lineage rely on graphical passcodes, randomized grid matrices, or cognitive challenge-response transformations~\cite{abdelkarim2024online, binbeshr2025challenge, duzgun2022shoulder}. While these protocols reduce exposure to single-session observers, their deployment in production web environments has encountered persistent barriers: entry completion times in multi-round graphical schemes frequently exceed fifteen seconds, memorability degrades over inactive intervals, and repeated ceremonies remain vulnerable to multi-session recording intersection attacks when challenge symbol multiplicity is low~\cite{duzgun2022shoulder, binbeshr2025challenge}. BC-MFA explicitly operates within this classical information-theoretic boundary rather than claiming unbounded passive-recording security, bounding observation leakage via deterministic secret rotation ($k_{\max} = 1$).
 
 Subsequent challenge-response proposals introduced mental arithmetic and visual permutation matrices where the authentication server renders a randomized symbol grid and the user executes an internal cognitive mapping, such as modular offset addition or geometric path traversal, to derive one-time response characters~\cite{binbeshr2025challenge}. However, prior cognitive schemes remained isolated standalone prototypes. They neglected integration with enterprise web federation protocols, lacked cryptographic token binding to protect post-authentication sessions, and remained exposed to automated intersection convergence when anchor references were publicly visible on screen. Even when architectures attempt to establish isolated browser authentication channels for passwords and FIDO2~\cite{gautam2025passwords} or deploy hardware-anchored FIDO2 protocols with provable cryptographic bounds~\cite{bindel2023fido2}, empirical evaluations by Kuchhal et al. and Mahfouz et al. uncover persistent relying party implementation flaws and passkey interoperability barriers~\cite{kuchhal2023evaluating, mahfouz2025passkeys}. Furthermore, Mahdad et al. demonstrate that unprivileged malware on client devices can execute UI overlay deception attacks against authenticators with limited displays without requiring root privileges~\cite{mahdad2024breaching}. Related approaches in FIDO2 account recovery leverage electronic identity tokens (eIDs) to avoid insecure fallback channels, confirming that cryptographic primitives require careful user-facing mediation~\cite{schwarz2022feido}. Table~\ref{tab:related_cognitive} synthesizes how BC-MFA addresses gaps left by prior cognitive and browser-channel defenses.
 
@@ -13,17 +13,18 @@ Subsequent challenge-response proposals introduced mental arithmetic and visual 
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Approach} & \textbf{Est. Time} & \textbf{Intersection Def.} & \textbf{OIDC / DPoP} & \textbf{Zero HW} \\
+\textbf{Approach} & \textbf{Est. Time} & \textbf{Recording / Intersect.$^\dagger$} & \textbf{OIDC / DPoP} & \textbf{Zero Dev.} \\
 \midrule
-Banking Graphical~\cite{abdelkarim2024online} & $>12\text{ s}$ & Low (Static grid) & No & Yes \\
-AR Shoulder-Surf.~\cite{duzgun2022shoulder} & 8--15 s & Medium (AR optics) & No & No (AR) \\
-Grid PIN Ch.-Resp.~\cite{binbeshr2025challenge} & 4--7 s & Medium (Public pos.) & No & Yes \\
+Cognitive PIN~\cite{roth2004pin} & $>15\text{ s}$ & Multi-round (low obs.) & No & Yes \\
+Banking Graphical~\cite{abdelkarim2024online} & $>12\text{ s}$ & Collapses at $k{=}1$ & No & Yes \\
+AR Shoulder-Surf.~\cite{duzgun2022shoulder} & 8--15 s & Optical isolation & No & No (AR) \\
+Grid PIN Ch.-Resp.~\cite{binbeshr2025challenge} & 4--7 s & Public pos.; $k{\ge}2$ risk & No & Yes \\
 Browser Auth Ch.~\cite{gautam2025passwords} & $<3\text{ s}$ & N/A (Browser mod) & Partial & Partial \\
-\textbf{BC-MFA (Ours)} & \textbf{3.3--5.0 s*} & \textbf{High$^\dagger$ ($d{=}4, L{=}4, k_{\max}$)} & \textbf{Yes (RFC 9449)} & \textbf{Yes} \\
+\textbf{BC-MFA (Ours)} & \textbf{3.3--5.0 s*} & \textbf{4.0\% $k{=}1$ MAP; $k_{\max}{=}1$} & \textbf{Yes (RFC 9449)} & \textbf{Yes} \\
 \bottomrule
-\multicolumn{5}{@{}l}{\footnotesize *Analytical literature-derived latency target (vs.\ empirical prior work); see Section~\ref{sec:experimental_design_and_thesis}.}\\
-\multicolumn{5}{@{}l}{\footnotesize $^\dagger$Scale: Low = $k{=}1$ collapse (100\%); Medium = high $k{=}1$ forgery ($\ge 8\%$) / $k{=}2$ collapse;}\\
-\multicolumn{5}{@{}l}{\footnotesize \phantom{$^\dagger$}High = low $k{=}1$ MAP forgery (2.2\%, med.\ 576) + deterministic $k_{\max}{=}1$ rotation.}
+\multicolumn{5}{@{}l}{\footnotesize *Analytical trained-user target (vs.\ empirical prior work); see Section~\ref{sec:experimental_design_and_thesis}.}\\
+\multicolumn{5}{@{}l}{\footnotesize $^\dagger$BC-MFA reports 5,000-trial rational MAP Forge$_1$ at $k{=}1$ (95\% CI: 3.5--4.6\%,}\\
+\multicolumn{5}{@{}l}{\footnotesize \phantom{$^\dagger$}med.\ 576 candidates) paired with mandatory rotation; Zero Dev.\ = no phone/token.}
 \end{tabular}%
 }
 \end{table}

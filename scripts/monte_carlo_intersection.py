@@ -3,8 +3,9 @@
 BC-MFA Reproducibility Artifact
 -------------------------------
 Verifies all analytical formulas, worked example (Fig. 3), response divergence
-(Eq. 3), and the 500-trial rational-adversary Monte Carlo intersection analysis
-(Table III) for:
+(Eq. 3), server-side synthesis/evaluation microbenchmark, and the 5,000-trial
+rational-adversary Monte Carlo intersection + MAP forgery analysis with 95%
+Wilson confidence intervals (Table III) for:
 
   "Blind Cognitive Multi-Factor Authentication Architecture for Untrusted Web
    and Mobile Endpoints under OpenID Connect"
@@ -19,10 +20,22 @@ import itertools
 import math
 import random
 import statistics
+import time
 
 SEED = 2026
-TRIALS = 500
+TRIALS = 5000
 DIVERGENCE_PAIRS = 200_000
+BENCH_ITERS = 100_000
+
+
+def wilson_ci_95(successes: int, n: int) -> tuple[float, float]:
+    """Compute exact 95% Wilson score confidence interval (percentages)."""
+    z = 1.959963984540054
+    p = successes / n
+    denom = 1.0 + (z * z) / n
+    center = (p + (z * z) / (2.0 * n)) / denom
+    half = (z * math.sqrt((p * (1.0 - p) + (z * z) / (4.0 * n)) / n)) / denom
+    return max(0.0, (center - half) * 100.0), min(100.0, (center + half) * 100.0)
 
 QUADS = [
     [(0, 0), (0, 1), (1, 0), (1, 1)],  # Q1
@@ -53,7 +66,7 @@ def verify_entropies() -> None:
     print(f"Unconstrained multiset (d=4):     {h_d4_unconstrained:.2f} bits")
     print(f"Unconstrained i.i.d. (36^16):     {h_full:.2f} bits")
     print(f"Valid non-zero paths Omega:       {len(ALL_PATHS):,} (15!/11!)")
-    print(f"Full secret space L*Omega (L=4):  {4 * len(ALL_PATHS):,}\n")
+    print(f"Full secret space L*Omega (L=4):  {4 * len(ALL_PATHS):,} ({math.log2(4 * len(ALL_PATHS)):.2f} bits)\n")
 
 
 def verify_worked_example() -> None:
@@ -203,21 +216,28 @@ def run_mc_regime(label, gen_fn, L, n_syms):
             if f2:
                 forge2[k] += 1
 
-    print(f"Regime: {label} (trials={TRIALS}, seed={SEED})")
+    print(f"Regime: {label} (trials={TRIALS}, seed={SEED}/{SEED+1})")
     for k in range(1, 5):
         vals = sorted(results[k])
+        n = len(vals)
         mean = statistics.mean(vals)
         sd = statistics.stdev(vals)
         med = statistics.median(vals)
-        p05 = vals[int(0.05 * len(vals))]
-        p95 = vals[int(0.95 * len(vals))]
-        exact = sum(1 for v in vals if v == 1) / len(vals) * 100.0
-        pr_f1 = forge1[k] / len(vals) * 100.0
-        pr_f2 = forge2[k] / len(vals) * 100.0
+        p05 = vals[int(0.05 * n)]
+        p95 = vals[int(0.95 * n)]
+        exact_cnt = sum(1 for v in vals if v == 1)
+        exact = exact_cnt / n * 100.0
+        ex_lo, ex_hi = wilson_ci_95(exact_cnt, n)
+        pr_f1 = forge1[k] / n * 100.0
+        f1_lo, f1_hi = wilson_ci_95(forge1[k], n)
+        pr_f2 = forge2[k] / n * 100.0
+        f2_lo, f2_hi = wilson_ci_95(forge2[k], n)
         print(
             f"  k={k}: mean={mean:6.2f} +/- {sd:6.2f} | median={med:5.1f} | "
-            f"P5={p05:3d} | P95={p95:3d} | Pr(|C_k|=1)={exact:5.1f}% | "
-            f"Forge1={pr_f1:5.1f}% | Forge2={pr_f2:5.1f}%"
+            f"P5={p05:3d} | P95={p95:3d} | "
+            f"Exact={exact:5.2f}% [{ex_lo:5.2f},{ex_hi:5.2f}] | "
+            f"Forge1={pr_f1:5.2f}% [{f1_lo:5.2f},{f1_hi:5.2f}] | "
+            f"Forge2={pr_f2:5.2f}% [{f2_lo:5.2f},{f2_hi:5.2f}]"
         )
     print()
 
@@ -247,6 +267,23 @@ def verify_divergence() -> None:
     print(f"Fresh Sigma_sub (|Sigma|=36):             {(1 - same_fresh / DIVERGENCE_PAIRS) * 100:.3f}%")
 
 
+def benchmark_server_ops() -> None:
+    """Measure pure-Python O(N) matrix synthesis and toroidal evaluation latency."""
+    rng = random.Random(SEED)
+    alphabet = list(range(36))
+    sample_path = ((0, 1), (1, 2), (2, 1), (3, 3))
+    t0 = time.perf_counter()
+    for _ in range(BENCH_ITERS):
+        syms = rng.sample(alphabet, 4)
+        grid, anchors = gen_grid_quad(syms, rng)
+        ar, ac = anchors[1]
+        _ = eval_path(grid, ar, ac, sample_path)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    per_op_us = (elapsed_ms * 1000.0) / BENCH_ITERS
+    print(f"\n=== 5. Pure-Python Server Synthesis + Eval Microbenchmark ({BENCH_ITERS:,} ops) ===")
+    print(f"Total: {elapsed_ms:.2f} ms | Mean per ceremony: {per_op_us:.2f} us ({per_op_us/1000.0:.4f} ms)")
+
+
 def main() -> None:
     verify_entropies()
     verify_worked_example()
@@ -255,6 +292,7 @@ def main() -> None:
     run_mc_regime("Half-Balanced (d=2, L=2)", gen_grid_half, 2, 8)
     run_mc_regime("BC-MFA Quadrant-Balanced (d=4, L=4)", gen_grid_quad, 4, 4)
     verify_divergence()
+    benchmark_server_ops()
 
 
 if __name__ == "__main__":
