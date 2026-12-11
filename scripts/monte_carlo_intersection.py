@@ -3,7 +3,8 @@
 BC-MFA Reproducibility Artifact
 -------------------------------
 Verifies all analytical formulas, worked example (Fig. 3), response divergence
-(Eq. 3), server-side synthesis/evaluation microbenchmark, and the 5,000-trial
+(Eq. 3), server-side synthesis/evaluation microbenchmark, one-time-code and
+account-budget baselines, exact two-round same-secret guessing, and the 5,000-trial
 rational-adversary Monte Carlo intersection + MAP forgery analysis with 95%
 Wilson confidence intervals (Table III) for:
 
@@ -26,6 +27,8 @@ SEED = 2026
 TRIALS = 5000
 DIVERGENCE_PAIRS = 200_000
 BENCH_ITERS = 100_000
+TWO_ROUND_PAIRS = 500
+ACCOUNT_FAILURE_BUDGETS = (2, 4, 6, 10)
 
 
 def wilson_ci_95(successes: int, n: int) -> tuple[float, float]:
@@ -86,8 +89,22 @@ def verify_entropies() -> None:
     exact_e_c1 = sum((w / total) * (4 * w) for w in resp_counts.values())
     exact_sd_c1 = math.sqrt(sum((w / total) * ((4 * w - exact_e_c1) ** 2) for w in resp_counts.values()))
     print(f"Blind online guessing (k=0):      max {max_w}/{total} = {p_max*100:.2f}% (1/{1/p_max:.1f}), "
-          f"H_inf={h_min:.2f} bits, H={h_shannon:.2f} bits, 2-attempt={p2_max*100:.2f}% (2-round H_inf={2*h_min:.2f} bits)")
-    print(f"Exact closed-form k=1 (4,4):      E[|C_1|]={exact_e_c1:.2f}, SD={exact_sd_c1:.2f}\n")
+          f"H_inf={h_min:.2f} bits, H={h_shannon:.2f} bits, 2-attempt={p2_max*100:.2f}% "
+          f"(two independent secrets H_inf={2*h_min:.2f} bits)")
+    print(f"Exact closed-form k=1 (4,4):      E[|C_1|]={exact_e_c1:.2f}, SD={exact_sd_c1:.2f}")
+    c1_dist = collections.Counter()
+    for w in resp_counts.values():
+        if w:
+            c1_dist[4 * w] += w / total
+    print("Exact |C_1| distribution:         "
+          + ", ".join(f"{size}: {p*100:.2f}%" for size, p in sorted(c1_dist.items())))
+
+    otc_bits = 4 * math.log2(36)
+    print(f"Baseline memorized one-time code: 36^4 = {36**4:,} ({otc_bits:.2f} bits, 1/{36**4:,} per guess)")
+    print("Account-level failure budget A (cumulative blind success 1-(1-p)^A):")
+    for a in ACCOUNT_FAILURE_BUDGETS:
+        print(f"  A={a:2d}: {(1.0 - (1.0 - p_max) ** a) * 100:.2f}%")
+    print()
 
 
 def verify_worked_example() -> None:
@@ -288,6 +305,34 @@ def verify_divergence() -> None:
     print(f"Fresh Sigma_sub (|Sigma|=36):             {(1 - same_fresh / DIVERGENCE_PAIRS) * 100:.3f}%")
 
 
+def verify_two_round_same_secret() -> None:
+    """Exact online guessing for two-round mode when one S_u answers two fresh matrices."""
+    rng = random.Random(SEED)
+    alphabet = list(range(36))
+    n_secrets = 4 * len(ALL_PATHS)
+    best_probs = []
+    for _ in range(TWO_ROUND_PAIRS):
+        rounds = []
+        for _ in range(2):
+            grid, anchors = gen_grid_quad(rng.sample(alphabet, 4), rng)
+            rounds.append((grid, anchors))
+        joint = collections.Counter()
+        for q in range(4):
+            (g1, a1), (g2, a2) = rounds
+            r1, c1 = a1[q]
+            r2, c2 = a2[q]
+            for p in ALL_PATHS:
+                joint[(eval_path(g1, r1, c1, p), eval_path(g2, r2, c2, p))] += 1
+        best_probs.append(max(joint.values()) / n_secrets)
+
+    mean_p = statistics.mean(best_probs)
+    print(f"\n=== 6. Two-Round Mode, Same Secret on Two Matrices ({TWO_ROUND_PAIRS} matrix pairs) ===")
+    print(f"Best joint guess: mean {mean_p*100:.4f}% (1/{1/mean_p:,.0f}, {-math.log2(mean_p):.2f} bits), "
+          f"median 1/{1/statistics.median(best_probs):,.0f}, "
+          f"worst case 1/{1/max(best_probs):,.0f} ({-math.log2(max(best_probs)):.2f} bits)")
+    print("Each two-round ceremony exposes two (M_t, R_t) pairs, i.e. consumes k += 2.")
+
+
 def benchmark_server_ops() -> None:
     """Measure pure-Python O(N) matrix synthesis and toroidal evaluation latency."""
     rng = random.Random(SEED)
@@ -314,6 +359,7 @@ def main() -> None:
     run_mc_regime("BC-MFA Quadrant-Balanced (d=4, L=4)", gen_grid_quad, 4, 4)
     verify_divergence()
     benchmark_server_ops()
+    verify_two_round_same_secret()
 
 
 if __name__ == "__main__":
